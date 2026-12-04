@@ -1,0 +1,1 @@
+document.addEventListener('DOMContentLoaded',()=>{const form=document.getElementById('proposalForm');if(form){form.addEventListener('submit',()=>{const btn=form.querySelector('button[type="submit"]');btn.disabled=true;btn.textContent='Reviewing proposal… please wait';});}});

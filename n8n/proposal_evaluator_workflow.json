@@ -1,0 +1,40 @@
+{
+  "name": "ProposalLens - Intake, Human Approval and Verified Email",
+  "nodes": [
+    {
+      "parameters": {"httpMethod": "POST", "path": "proposal-intake", "responseMode": "responseNode", "options": {}},
+      "id": "a1000000-0000-4000-8000-000000000001", "name": "Proposal Intake Webhook", "type": "n8n-nodes-base.webhook", "typeVersion": 2, "position": [0, 160], "webhookId": "proposal-intake"
+    },
+    {
+      "parameters": {"method": "POST", "url": "http://127.0.0.1:5000/api/evaluate-from-n8n", "sendBody": true, "specifyBody": "json", "jsonBody": "={{ { title: $json.body.title, proposal: $json.body.proposal } }}", "options": {"timeout": 180000}},
+      "id": "a1000000-0000-4000-8000-000000000002", "name": "Run LangGraph Evaluation", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [240, 160]
+    },
+    {
+      "parameters": {"respondWith": "json", "responseBody": "={{ $json }}", "options": {"responseCode": 200}},
+      "id": "a1000000-0000-4000-8000-000000000003", "name": "Return Evaluation Result", "type": "n8n-nodes-base.respondToWebhook", "typeVersion": 1.1, "position": [500, 160]
+    },
+    {
+      "parameters": {"httpMethod": "POST", "path": "proposal-approved", "responseMode": "onReceived", "options": {}},
+      "id": "a1000000-0000-4000-8000-000000000004", "name": "Human Approval Webhook", "type": "n8n-nodes-base.webhook", "typeVersion": 2, "position": [0, 480], "webhookId": "proposal-approved"
+    },
+    {
+      "parameters": {"fromEmail": "configure-sender@example.com", "toEmail": "={{ $json.body.test_inbox }}", "subject": "={{ 'Proposal evaluation approved - ' + $json.body.review_id }}", "emailFormat": "text", "text": "={{ 'A mentor has approved the evaluation for: ' + $json.body.title + '\\n\\nReview ID: ' + $json.body.review_id + '\\n\\nMentor note: ' + ($json.body.mentor_note || 'No additional note') + '\\n\\nEvaluation report:\\n' + JSON.stringify($json.body.result, null, 2) + '\\n\\nThis email was sent by the ProposalLens n8n approval workflow.' }}", "options": {}},
+      "id": "a1000000-0000-4000-8000-000000000005", "name": "Send Approved Evaluation Email", "type": "n8n-nodes-base.emailSend", "typeVersion": 2.1, "position": [260, 480], "notes": "Configure SMTP credentials on this node after importing the workflow. Use a test inbox."
+    },
+    {
+      "parameters": {"method": "POST", "url": "http://127.0.0.1:5000/api/n8n-email-result", "sendBody": true, "specifyBody": "json", "jsonBody": "={{ { review_id: $('Human Approval Webhook').item.json.body.review_id, status: 'sent-node-success' } }}", "options": {}},
+      "id": "a1000000-0000-4000-8000-000000000006", "name": "Record Send Node Result", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [520, 480], "notes": "This records send-node status only. Verify actual receipt from the Flask review page using the IMAP verification endpoint."
+    }
+  ],
+  "connections": {
+    "Proposal Intake Webhook": {"main": [[{"node": "Run LangGraph Evaluation", "type": "main", "index": 0}]]},
+    "Run LangGraph Evaluation": {"main": [[{"node": "Return Evaluation Result", "type": "main", "index": 0}]]},
+    "Human Approval Webhook": {"main": [[{"node": "Send Approved Evaluation Email", "type": "main", "index": 0}]]},
+    "Send Approved Evaluation Email": {"main": [[{"node": "Record Send Node Result", "type": "main", "index": 0}]]}
+  },
+  "active": false,
+  "settings": {"executionOrder": "v1"},
+  "versionId": "a1000000-0000-4000-8000-000000000010",
+  "meta": {"templateCredsSetupCompleted": false},
+  "tags": []
+}
